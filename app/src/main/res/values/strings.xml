@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">BotControl</string>
+    <string name="brand_title">BOTCONTROL</string>
+    <string name="brand_subtitle">MT5 FASTAPI BRIDGE</string>
+
+    <!-- Navigation -->
+    <string name="nav_command">Command</string>
+    <string name="nav_orders">Orders</string>
+    <string name="nav_strategy">Strategy</string>
+    <string name="nav_security">Bridge</string>
+
+    <!-- Biometric Vault -->
+    <string name="vault_title">BOTCONTROL VAULT</string>
+    <string name="vault_subtitle">Biometric authentication required to access live MT5 trading controls</string>
+    <string name="vault_unlock_button">Unlock with Biometrics</string>
+    <string name="vault_action_confirm_title">Authorize Critical Action</string>
+    <string name="vault_action_confirm_subtitle">Verify identity before sending execution command to MetaTrader 5</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_orders_name">Order Executions</string>
+    <string name="notif_channel_orders_desc">Real-time alerts when Python MT5 bot opens, modifies, or closes orders</string>
+    <string name="notif_channel_health_name">Bot Engine &amp; Bridge Status</string>
+    <string name="notif_channel_health_desc">Alerts for bot start/stop, kill switch activation, or MT5 bridge disconnect</string>
+</resources>

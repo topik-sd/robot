@@ -1,0 +1,6 @@
+{
+  "name": "BotControl",
+  "description": "Remote control and real-time order execution monitor for Python FastAPI & MetaTrader 5 trading bots on Windows 11.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
