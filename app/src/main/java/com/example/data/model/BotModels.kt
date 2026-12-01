@@ -56,6 +56,7 @@ data class HealthCheckResponse(
     @Json(name = "mt5_status") val mt5Status: Mt5ConnectionStatus = Mt5ConnectionStatus.DISCONNECTED,
     @Json(name = "mt5_connected") val mt5Connected: Boolean = false,
     @Json(name = "robot_status") val robotStatus: RobotOnlineStatus = RobotOnlineStatus.OFFLINE,
+    @Json(name = "active_symbols") val activeSymbols: List<String> = emptyList(),
     @Json(name = "robot_mode") val robotMode: RobotMode = RobotMode.STOPPED,
     @Json(name = "robot_script_configured") val robotScriptConfigured: Boolean = false,
     @Json(name = "robot_script_exists") val robotScriptExists: Boolean = false,
