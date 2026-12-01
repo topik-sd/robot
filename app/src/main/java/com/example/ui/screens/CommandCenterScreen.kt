@@ -604,7 +604,7 @@ private fun RobotCommandDeckCard(
 }
 
 @Composable
-private fun XauUsdAndHostCard(
+private fun ActiveMarketsAndHostCard(
     snapshot: BotLiveSnapshot,
     serverConnected: Boolean,
     mt5Connected: Boolean,
