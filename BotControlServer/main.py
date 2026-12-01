@@ -55,6 +55,7 @@ EXPECTED_LOGIN = 1005777264
 EXPECTED_SERVER = "Monex-Demo"
 EXPECTED_CURRENCY = "USD"
 ROBOT_SYMBOL = "XAUUSD.m"
+ROBOT_MAGIC_NUMBER = 532401
 
 security = HTTPBearer(auto_error=False)
 TOKEN = os.getenv("BOTCONTROL_TOKEN") or os.getenv("BOTCONTROL_API_TOKEN", "")
@@ -504,10 +505,14 @@ def start_robot(request: Request, auth: bool = Depends(verify_token)):
         msg = error or "MT5 Demo account is not ready."
         record_audit("START", "REJECTED", msg, request)
         return command_ack("START", False, msg)
-    if robot_process():
-        msg = "Robot is already running; duplicate start blocked."
-        record_audit("START", "REJECTED", msg, request)
-        return command_ack("START", False, msg)
+    existing_process = robot_process()
+    if existing_process:
+        msg = (
+            f"Robot is already active (PID {existing_process.pid}). "
+            "Start request accepted; no duplicate process was launched."
+        )
+        record_audit("START", "ALREADY_RUNNING", msg, request)
+        return command_ack("START", True, msg)
     if not ROBOT_PYTHON.is_file():
         msg = f"Python executable not found: {ROBOT_PYTHON}"
         record_audit("START", "REJECTED", msg, request)
@@ -575,10 +580,113 @@ def emergency_robot(request: Request, auth: bool = Depends(verify_token)):
 
 
 @app.post("/api/positions/{ticket}/close")
-def close_position_disabled(ticket: int, request: Request, auth: bool = Depends(verify_token)):
-    msg = "Remote position closing is disabled in this release. No trading order was sent."
-    record_audit(f"CLOSE_POSITION:{ticket}", "REJECTED", msg, request)
-    return command_ack("CLOSE_POSITION", False, msg)
+def close_position(ticket: int, request: Request, auth: bool = Depends(verify_token)):
+    if ticket <= 0:
+        raise HTTPException(status_code=400, detail="Invalid position ticket.")
+
+    ok, _, error = ensure_mt5()
+    if not ok:
+        msg = error or "MT5 Demo account is not ready."
+        record_audit(f"CLOSE_POSITION:{ticket}", "REJECTED", msg, request)
+        return command_ack("CLOSE_POSITION", False, msg)
+
+    with MT5_LOCK:
+        matches = mt5.positions_get(ticket=ticket)
+        if matches is None:
+            msg = f"MT5 positions_get failed: {mt5.last_error()}"
+            record_audit(f"CLOSE_POSITION:{ticket}", "FAILED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+        if len(matches) != 1:
+            msg = f"Position ticket {ticket} was not found or is ambiguous."
+            record_audit(f"CLOSE_POSITION:{ticket}", "REJECTED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        position = matches[0]
+        if int(position.magic) != ROBOT_MAGIC_NUMBER:
+            msg = "Close rejected: this position does not belong to the BotControl robot."
+            record_audit(f"CLOSE_POSITION:{ticket}", "REJECTED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        symbol = str(position.symbol)
+        tick = mt5.symbol_info_tick(symbol)
+        info = mt5.symbol_info(symbol)
+        if tick is None or info is None:
+            msg = f"Close rejected: market quote or symbol information unavailable for {symbol}."
+            record_audit(f"CLOSE_POSITION:{ticket}", "FAILED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        is_buy = int(position.type) == int(mt5.POSITION_TYPE_BUY)
+        close_type = mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY
+        close_price = float(tick.bid if is_buy else tick.ask)
+        if close_price <= 0:
+            msg = f"Close rejected: invalid market price for {symbol}."
+            record_audit(f"CLOSE_POSITION:{ticket}", "FAILED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        request_data = {
+            "action": mt5.TRADE_ACTION_DEAL,
+            "symbol": symbol,
+            "volume": float(position.volume),
+            "type": close_type,
+            "position": int(position.ticket),
+            "price": close_price,
+            "deviation": 30,
+            "magic": ROBOT_MAGIC_NUMBER,
+            "comment": "BotControl manual close",
+            "type_time": mt5.ORDER_TIME_GTC,
+        }
+
+        filling_candidates = []
+        if int(info.filling_mode) & 2:
+            filling_candidates.append(mt5.ORDER_FILLING_IOC)
+        if int(info.filling_mode) & 1:
+            filling_candidates.append(mt5.ORDER_FILLING_FOK)
+        filling_candidates.append(mt5.ORDER_FILLING_RETURN)
+
+        result = None
+        last_error = None
+        for filling in dict.fromkeys(filling_candidates):
+            request_data["type_filling"] = filling
+            check = mt5.order_check(request_data)
+            if check is None:
+                last_error = f"MT5 order_check failed: {mt5.last_error()}"
+                continue
+            check_retcode = int(getattr(check, "retcode", 0) or 0)
+            if check_retcode not in (0, 10009):
+                last_error = f"Order check rejected close: {getattr(check, 'comment', '')} (retcode {check_retcode})."
+                continue
+            result = mt5.order_send(request_data)
+            if result is not None and int(getattr(result, "retcode", 0) or 0) in (
+                int(mt5.TRADE_RETCODE_DONE),
+                int(mt5.TRADE_RETCODE_DONE_PARTIAL),
+            ):
+                break
+            last_error = (
+                f"MT5 order_send failed: {getattr(result, 'comment', '') if result else mt5.last_error()} "
+                f"(retcode {getattr(result, 'retcode', 'N/A') if result else 'N/A'})."
+            )
+
+        if result is None or int(getattr(result, "retcode", 0) or 0) not in (
+            int(mt5.TRADE_RETCODE_DONE),
+            int(mt5.TRADE_RETCODE_DONE_PARTIAL),
+        ):
+            msg = last_error or "MT5 rejected the manual close request."
+            record_audit(f"CLOSE_POSITION:{ticket}", "FAILED", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        remaining = mt5.positions_get(ticket=ticket)
+        if remaining is None:
+            msg = "Close order was accepted by MT5, but final position state could not be verified."
+            record_audit(f"CLOSE_POSITION:{ticket}", "UNCERTAIN", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+        if len(remaining) > 0:
+            msg = "MT5 partially closed the position; some volume remains open."
+            record_audit(f"CLOSE_POSITION:{ticket}", "PARTIAL", msg, request)
+            return command_ack("CLOSE_POSITION", False, msg)
+
+        msg = f"Position {ticket} closed successfully by manual request."
+        record_audit(f"CLOSE_POSITION:{ticket}", "SUCCESS", msg, request)
+        return command_ack("CLOSE_POSITION", True, msg)
 
 
 @app.post("/api/positions/close-all")
