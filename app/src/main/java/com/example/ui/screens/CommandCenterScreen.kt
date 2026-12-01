@@ -277,7 +277,7 @@ fun CommandCenterScreen(
             }
 
             item {
-                XauUsdAndHostCard(
+                ActiveMarketsAndHostCard(
                     snapshot = snapshot,
                     serverConnected = serverConnected,
                     mt5Connected = mt5Connected,
@@ -623,7 +623,7 @@ private fun XauUsdAndHostCard(
                 Icon(Icons.Rounded.DesktopWindows, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "HARGA XAUUSD & HOST WINDOWS 11",
+                    text = "MARKET AKTIF ROBOT & HOST WINDOWS",
                     style = MaterialTheme.typography.labelLarge,
                     color = SovereignGold
                 )
@@ -641,23 +641,58 @@ private fun XauUsdAndHostCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        Text(
+            text = "PILIHAN OTOMATIS ROBOT • MAKSIMAL 5 MARKET",
+            style = MonoTextStyles.MicroBadge,
+            color = SlateMuted
+        )
+
+        if (snapshot.marketQuotes.isEmpty()) {
+            Text(
+                text = "Menunggu daftar market aktif dari robot...",
+                style = MaterialTheme.typography.bodySmall,
+                color = SilverText
+            )
+        } else {
+            snapshot.marketQuotes.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { market ->
+                        MetricTile(
+                            label = "${market.symbol} BID / ASK",
+                            value = if (mt5Connected && market.bid != null && market.ask != null) {
+                                "${String.format(Locale.US, "%.2f", market.bid)} / ${String.format(Locale.US, "%.2f", market.ask)}"
+                            } else "--",
+                            valueColor = if (mt5Connected && market.bid != null && market.ask != null) LuminousGold else LossCrimson,
+                            subtitle = if (mt5Connected && market.spreadPoints != null) "Spread ${market.spreadPoints} pts" else "MT5 DISCONNECTED",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MetricTile(
-                label = "${market.symbol} BID / ASK",
-                value = if (mt5Connected && market.bid != null && market.ask != null) {
-                    "${String.format(Locale.US, "%.2f", market.bid)} / ${String.format(Locale.US, "%.2f", market.ask)}"
-                } else "--",
-                valueColor = if (mt5Connected) LuminousGold else LossCrimson,
-                subtitle = if (mt5Connected && market.spreadPoints != null) "Spread ${market.spreadPoints} pts" else "MT5 DISCONNECTED",
-                modifier = Modifier.weight(1f)
-            )
-            MetricTile(
                 label = "Host & CPU",
                 value = if (serverConnected) status.windowsHost else "--",
                 subtitle = if (serverConnected) "CPU ${status.cpuUsagePct}% • RAM ${status.ramUsagePct}%" else "OFFLINE",
+                modifier = Modifier.weight(1f)
+            )
+            MetricTile(
+                label = "Market Terpilih",
+                value = "${snapshot.robotStatus.activeSymbols.take(5).size} / 5",
+                subtitle = "Diperbarui otomatis oleh robot",
                 modifier = Modifier.weight(1f)
             )
         }
