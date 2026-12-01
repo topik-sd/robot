@@ -11,6 +11,8 @@ import com.example.data.local.SettingsRepository
 import com.example.data.model.AppPreferences
 import com.example.data.model.HealthCheckResponse
 import com.example.data.model.RobotCommandType
+import com.example.data.model.RobotMode
+import com.example.data.model.RobotOnlineStatus
 import com.example.data.repository.BotControlRepository
 import com.example.data.repository.BotLiveSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,7 +125,24 @@ class BotControlViewModel(application: Application) : AndroidViewModel(applicati
             val result = botRepository.sendRobotCommand(command)
             _isProcessingCommand.value = false
             result.onSuccess { ack ->
-                _feedbackBanner.value = FeedbackBanner(ack.message, isError = !ack.success)
+                val duplicateStartIsAlreadyHealthy =
+                    command == RobotCommandType.START &&
+                    ack.robotStatus == RobotOnlineStatus.ONLINE &&
+                    ack.robotMode == RobotMode.RUNNING &&
+                    (
+                        ack.message.contains("already running", ignoreCase = true) ||
+                        ack.message.contains("already active", ignoreCase = true) ||
+                        ack.message.contains("duplicate", ignoreCase = true)
+                    )
+                val displayMessage = if (duplicateStartIsAlreadyHealthy && !ack.success) {
+                    "Robot sudah berjalan. Tidak ada proses duplikat yang dibuat."
+                } else {
+                    ack.message
+                }
+                _feedbackBanner.value = FeedbackBanner(
+                    displayMessage,
+                    isError = !ack.success && !duplicateStartIsAlreadyHealthy
+                )
             }.onFailure { err ->
                 _feedbackBanner.value = FeedbackBanner(
                     err.localizedMessage ?: "Perintah gagal diproses oleh backend",
