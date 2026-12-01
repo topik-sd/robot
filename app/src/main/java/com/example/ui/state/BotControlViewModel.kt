@@ -128,14 +128,13 @@ class BotControlViewModel(application: Application) : AndroidViewModel(applicati
                 val duplicateStartIsAlreadyHealthy =
                     command == RobotCommandType.START &&
                     ack.robotStatus == RobotOnlineStatus.ONLINE &&
-                    ack.robotMode == RobotMode.RUNNING &&
                     (
                         ack.message.contains("already running", ignoreCase = true) ||
                         ack.message.contains("already active", ignoreCase = true) ||
                         ack.message.contains("duplicate", ignoreCase = true)
                     )
                 val displayMessage = if (duplicateStartIsAlreadyHealthy && !ack.success) {
-                    "Robot sudah berjalan. Tidak ada proses duplikat yang dibuat."
+                    "Proses robot sudah terdeteksi aktif. Tidak dibuat proses duplikat; periksa status engine sebelum trading."
                 } else {
                     ack.message
                 }
