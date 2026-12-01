@@ -165,23 +165,42 @@ def ensure_mt5():
             return False, None, f"MT5 error: {exc}"
 
 
+def _is_robot_engine_process(proc):
+    """Match only the configured Python engine, never an editor opening its file."""
+    try:
+        if not proc.is_running():
+            return False
+        name = str(proc.name() or "").lower()
+        if name not in {"python.exe", "pythonw.exe", "python3.exe"}:
+            return False
+        expected_script = os.path.normcase(os.path.abspath(str(ROBOT_SCRIPT)))
+        for arg in proc.cmdline()[1:]:
+            try:
+                candidate = os.path.normcase(os.path.abspath(str(arg).strip('"')))
+            except (TypeError, ValueError, OSError):
+                continue
+            if candidate == expected_script:
+                return True
+    except (psutil.Error, TypeError, OSError):
+        return False
+    return False
+
+
 def robot_process():
     if PID_FILE.exists():
         try:
             pid = int(PID_FILE.read_text(encoding="utf-8").strip())
             proc = psutil.Process(pid)
-            cmdline = " ".join(proc.cmdline()).lower()
-            if str(ROBOT_SCRIPT).lower() in cmdline and proc.is_running():
+            if _is_robot_engine_process(proc):
                 return proc
         except (ValueError, psutil.Error, OSError):
             pass
 
-    for proc in psutil.process_iter(["pid", "cmdline"]):
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
         try:
-            cmdline = " ".join(proc.info.get("cmdline") or []).lower()
-            if str(ROBOT_SCRIPT).lower() in cmdline:
+            if _is_robot_engine_process(proc):
                 return proc
-        except (psutil.Error, TypeError):
+        except (psutil.Error, TypeError, OSError):
             continue
     return None
 
