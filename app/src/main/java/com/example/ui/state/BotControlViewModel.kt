@@ -11,7 +11,6 @@ import com.example.data.local.SettingsRepository
 import com.example.data.model.AppPreferences
 import com.example.data.model.HealthCheckResponse
 import com.example.data.model.RobotCommandType
-import com.example.data.model.RobotMode
 import com.example.data.model.RobotOnlineStatus
 import com.example.data.repository.BotControlRepository
 import com.example.data.repository.BotLiveSnapshot
