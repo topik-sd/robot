@@ -507,12 +507,47 @@ def start_robot(request: Request, auth: bool = Depends(verify_token)):
         return command_ack("START", False, msg)
     existing_process = robot_process()
     if existing_process:
-        msg = (
-            f"Robot is already active (PID {existing_process.pid}). "
-            "Start request accepted; no duplicate process was launched."
-        )
-        record_audit("START", "ALREADY_RUNNING", msg, request)
-        return command_ack("START", True, msg)
+        status_data = read_json(STATUS_FILE) or {}
+        state = str(status_data.get("robot_state", "STOPPED")).upper()
+        updated_at = status_data.get("updated_at")
+        heartbeat_fresh = False
+        if updated_at:
+            try:
+                heartbeat = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                if heartbeat.tzinfo is None:
+                    heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+                age = (utc_now() - heartbeat.astimezone(timezone.utc)).total_seconds()
+                heartbeat_fresh = -5 <= age <= 15
+            except (ValueError, TypeError):
+                heartbeat_fresh = False
+
+        if state == "RUNNING" and heartbeat_fresh:
+            msg = (
+                f"Robot is already running (PID {existing_process.pid}). "
+                "No duplicate process was launched."
+            )
+            record_audit("START", "ALREADY_RUNNING", msg, request)
+            return command_ack("START", True, msg)
+
+        if state == "PAUSED" and heartbeat_fresh:
+            msg = (
+                f"Robot process (PID {existing_process.pid}) is PAUSED. "
+                "Use RESUME; START will not create a duplicate process."
+            )
+        elif not heartbeat_fresh:
+            msg = (
+                f"Robot process (PID {existing_process.pid}) exists, but its heartbeat "
+                "is missing, invalid, or stale. START was blocked to prevent a duplicate. "
+                "Inspect robot.log and status.json before restarting."
+            )
+        else:
+            msg = (
+                f"Robot process (PID {existing_process.pid}) exists, but engine state is "
+                f"{state}. START was blocked to prevent a duplicate. Inspect robot.log "
+                "and status.json before restarting."
+            )
+        record_audit("START", "REJECTED_STALE_PROCESS", msg, request)
+        return command_ack("START", False, msg)
     if not ROBOT_PYTHON.is_file():
         msg = f"Python executable not found: {ROBOT_PYTHON}"
         record_audit("START", "REJECTED", msg, request)
