@@ -124,22 +124,9 @@ class BotControlViewModel(application: Application) : AndroidViewModel(applicati
             val result = botRepository.sendRobotCommand(command)
             _isProcessingCommand.value = false
             result.onSuccess { ack ->
-                val duplicateStartIsAlreadyHealthy =
-                    command == RobotCommandType.START &&
-                    ack.robotStatus == RobotOnlineStatus.ONLINE &&
-                    (
-                        ack.message.contains("already running", ignoreCase = true) ||
-                        ack.message.contains("already active", ignoreCase = true) ||
-                        ack.message.contains("duplicate", ignoreCase = true)
-                    )
-                val displayMessage = if (duplicateStartIsAlreadyHealthy && !ack.success) {
-                    "Proses robot sudah terdeteksi aktif. Tidak dibuat proses duplikat; periksa status engine sebelum trading."
-                } else {
-                    ack.message
-                }
                 _feedbackBanner.value = FeedbackBanner(
-                    displayMessage,
-                    isError = !ack.success && !duplicateStartIsAlreadyHealthy
+                    ack.message,
+                    isError = !ack.success
                 )
             }.onFailure { err ->
                 _feedbackBanner.value = FeedbackBanner(
