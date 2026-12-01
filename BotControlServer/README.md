@@ -64,7 +64,9 @@ The app's market symbol \`XAUUSD\` is mapped to the broker's actual \`XAUUSD.m\`
 
 Only after those read-only panels are correct should START/PAUSE/RESUME/STOP be tested. STOP is sent through the robot bridge and is rejected if the robot heartbeat is stale, a previous command is unacknowledged, or the robot reports open positions.
 
-Remote position close, Close All, and Emergency are deliberately disabled in this release. No endpoint in this server sends an MT5 trade request to close positions.
+Remote single-position close is now queued through the robot's JSON bridge. The API validates the live robot heartbeat, verifies that the ticket belongs to the configured robot magic number, and writes a CLOSE_POSITION command; the robot engine performs the actual close and reports the result in its status/log. The local robot installation must use a bridge that accepts CLOSE_POSITION and an engine version that handles that command. Do not test the close button until both local files are updated and the robot/server have been restarted.
+
+Close All and Emergency remain disabled. The API does not directly send a close order from the server process.
 
 ## Important safety notes
 
