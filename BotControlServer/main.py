@@ -319,8 +319,14 @@ def status(auth: bool = Depends(verify_token)):
         ram = float(psutil.virtual_memory().percent)
     except Exception:
         cpu, ram = 0.0, 0.0
+    active_symbols = data.get("active_symbols", [])
+    if not isinstance(active_symbols, list):
+        active_symbols = []
+    active_symbols = [str(symbol) for symbol in active_symbols[:5] if symbol]
+
     return {
         **{k: snap[k] for k in ("robot_status", "robot_mode", "robot_pid", "allow_new_entries", "allow_position_management", "emergency_active", "uptime_sec")},
+        "active_symbols": active_symbols,
         "mt5_status": mt5_status_value(mt5_ok),
         "robot_script_configured": True,
         "robot_script_path_display": ROBOT_SCRIPT.name,
