@@ -1,4 +1,3 @@
-
 workflows:
   android-apk:
     name: Build Android APK
@@ -10,6 +9,14 @@ workflows:
         script: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
+      - name: Prepare Debug Keystore
+        script: |
+          if [ -f debug.keystore.base64 ]; then
+            python3 -c "import base64, pathlib; pathlib.Path('debug.keystore').write_bytes(base64.b64decode(pathlib.Path('debug.keystore.base64').read_text().strip()))"
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Build Debug APK
         script: |
           chmod +x gradlew
@@ -17,4 +24,3 @@ workflows:
 
     artifacts:
       - app/build/outputs/apk/debug/*.apk
-
