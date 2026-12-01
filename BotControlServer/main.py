@@ -38,6 +38,15 @@ ROBOT_PYTHON = Path(os.getenv(
 ))
 MT5_TERMINAL_PATH = os.getenv("BOTCONTROL_MT5_TERMINAL", "").strip()
 
+# Optional local .env file; never commit the real token.
+ENV_FILE = SERVER_DIR / ".env"
+if ENV_FILE.is_file():
+    for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
 COMMAND_FILE = SERVER_DIR / "command.json"
 STATUS_FILE = SERVER_DIR / "status.json"
 PID_FILE = SERVER_DIR / "robot.pid"
