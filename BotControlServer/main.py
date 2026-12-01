@@ -26,7 +26,7 @@ app = FastAPI(
 )
 
 # Load local settings before resolving paths and secrets.
-DEFAULT_BASE_DIR = Path(os.getenv("BOTCONTROL_BASE_DIR", r"D:\\ALGO_TRADER_PRO"))
+DEFAULT_BASE_DIR = Path(os.getenv("BOTCONTROL_BASE_DIR", r"D:\ALGO_TRADER_PRO"))
 ENV_FILE = DEFAULT_BASE_DIR / "BotControlServer" / ".env"
 if ENV_FILE.is_file():
     for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
@@ -36,12 +36,12 @@ if ENV_FILE.is_file():
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 # Existing Windows robot installation. Override with local .env if required.
-BASE_DIR = Path(os.getenv("BOTCONTROL_BASE_DIR", r"D:\\ALGO_TRADER_PRO"))
+BASE_DIR = Path(os.getenv("BOTCONTROL_BASE_DIR", r"D:\ALGO_TRADER_PRO"))
 SERVER_DIR = BASE_DIR / "BotControlServer"
 ROBOT_SCRIPT = Path(os.getenv("BOTCONTROL_ROBOT_SCRIPT", str(BASE_DIR / "forward_trading_engine_511.py")))
 ROBOT_PYTHON = Path(os.getenv(
     "BOTCONTROL_PYTHON",
-    r"C:\\Users\\Digitalisasi\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    r"C:\Users\Digitalisasi\AppData\Local\Programs\Python\Python311\python.exe",
 ))
 MT5_TERMINAL_PATH = os.getenv("BOTCONTROL_MT5_TERMINAL", "").strip()
 
