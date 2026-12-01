@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,7 @@ data class BotLiveSnapshot(
     val robotStatus: RobotStatusResponse = RobotStatusResponse(),
     val account: AccountResponse = AccountResponse(),
     val marketQuote: MarketQuoteResponse = MarketQuoteResponse(),
+    val marketQuotes: List<MarketQuoteResponse> = emptyList(),
     val positions: List<TradingPosition> = emptyList(),
     val orderHistory: List<OrderExecutionEvent> = emptyList(),
     val auditLog: List<CommandAuditEntry> = emptyList(),
@@ -211,15 +213,26 @@ class BotControlRepository(
                 val accountDef = async { service.getAccount() }
                 val positionsDef = async { service.getPositions() }
                 val historyDef = async { service.getHistory(limit = 50) }
-                val marketDef = async { service.getMarket("XAUUSD") }
                 val auditDef = async { runCatching { service.getCommandAudit(40) }.getOrDefault(emptyList()) }
 
+                val status = statusDef.await()
+                val selectedSymbols = status.activeSymbols
+                    .asSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .take(5)
+                    .toList()
+                val marketQuotes = selectedSymbols.map { symbol ->
+                    async { runCatching { service.getMarket(symbol) }.getOrNull() }
+                }.awaitAll().filterNotNull()
+
                 LoadedBundle(
-                    status = statusDef.await(),
+                    status = status,
                     account = accountDef.await(),
                     positions = positionsDef.await(),
                     history = historyDef.await(),
-                    market = marketDef.await(),
+                    markets = marketQuotes,
                     audit = auditDef.await()
                 )
             }
@@ -248,7 +261,8 @@ class BotControlRepository(
                     connectionState = BridgeConnectionState.CONNECTED,
                     robotStatus = bundle.status,
                     account = bundle.account,
-                    marketQuote = bundle.market,
+                    marketQuote = bundle.markets.firstOrNull() ?: MarketQuoteResponse(),
+                    marketQuotes = bundle.markets,
                     positions = bundle.positions.positions,
                     orderHistory = deals,
                     auditLog = bundle.audit,
@@ -269,6 +283,7 @@ class BotControlRepository(
                     ),
                     account = current.account.copy(mt5Status = Mt5ConnectionStatus.DISCONNECTED),
                     marketQuote = current.marketQuote.copy(mt5Status = Mt5ConnectionStatus.DISCONNECTED),
+                    marketQuotes = current.marketQuotes.map { it.copy(mt5Status = Mt5ConnectionStatus.DISCONNECTED) },
                     lastError = errorMessage
                 )
             }
@@ -389,7 +404,7 @@ class BotControlRepository(
         val account: AccountResponse,
         val positions: PositionsResponse,
         val history: HistoryResponse,
-        val market: MarketQuoteResponse,
+        val markets: List<MarketQuoteResponse>,
         val audit: List<CommandAuditEntry>
     )
 }
